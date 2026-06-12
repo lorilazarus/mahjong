@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mahjong Tracker</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: system-ui, -apple-system, sans-serif;
+            background: linear-gradient(135deg, #fce7f3 0%, #f1f5f9 50%, #dcfce7 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        .container { max-width: 400px; margin: 0 auto; }
+        h1 { font-size: 28px; font-weight: 300; color: #000; margin-bottom: 20px; }
+        .total-box { 
+            padding: 20px; 
+            border-radius: 8px; 
+            margin-bottom: 20px; 
+            background: #dcfce7;
+            border: 1px solid #86efac;
+        }
+        .total-amount { font-size: 40px; font-weight: bold; color: #15803d; }
+        .input-row { display: flex; gap: 10px; margin-bottom: 15px; }
+        input { flex: 1; padding: 10px; border: 1px solid #86efac; border-radius: 5px; font-size: 16px; }
+        button { 
+            padding: 10px 15px; 
+            border: none; 
+            border-radius: 5px; 
+            cursor: pointer; 
+            font-weight: bold;
+            transition: 0.2s;
+        }
+        .btn-add { background: #16a34a; color: white; }
+        .btn-add:hover { background: #15803d; }
+        .btn-quick { width: 100%; padding: 8px; margin: 5px 0; }
+        .btn-quick.add { background: #dcfce7; color: #15803d; }
+        .btn-quick.subtract { background: #ffe4e6; color: #be123c; }
+        .buttons-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 15px; }
+        .btn-col { display: flex; flex-direction: column; }
+        .hand-item { 
+            display: flex; 
+            justify-content: space-between; 
+            padding: 10px; 
+            background: rgba(255,255,255,0.5);
+            border-radius: 5px;
+            margin-bottom: 5px;
+        }
+        .hand-list { margin-bottom: 20px; }
+        .game-end { 
+            padding: 20px; 
+            text-align: center; 
+            background: #dcfce7;
+            border: 2px solid #86efac;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+        .game-end-amount { font-size: 36px; font-weight: bold; color: #15803d; margin: 10px 0; }
+        .btn-end { 
+            width: 100%; 
+            padding: 12px; 
+            background: #f472b6; 
+            color: white;
+            font-size: 16px;
+        }
+        .btn-end:hover { background: #ec4899; }
+        .btn-reset {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(90deg, #f472b6, #4ade80);
+            color: white;
+            font-size: 16px;
+        }
+        .btn-reset:hover { opacity: 0.9; }
+        .hidden { display: none; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Mahjong</h1>
+
+        <div class="total-box">
+            <div style="color: #666; font-size: 12px; margin-bottom: 8px;">RUNNING TOTAL</div>
+            <div class="total-amount" id="totalDisplay">+0.00</div>
+        </div>
+
+        <div id="gameActive">
+            <div class="input-row">
+                <input type="number" id="amountInput" placeholder="Enter amount">
+                <button class="btn-add" onclick="addHand()">+</button>
+            </div>
+
+            <div class="buttons-grid">
+                <div class="btn-col">
+                    <button class="btn-quick add" onclick="addHand('1')">+1</button>
+                    <button class="btn-quick subtract" onclick="addHand('-1')">-1</button>
+                </div>
+                <div class="btn-col">
+                    <button class="btn-quick add" onclick="addHand('0.5')">+.50</button>
+                    <button class="btn-quick subtract" onclick="addHand('-0.5')">-.50</button>
+                </div>
+                <div class="btn-col">
+                    <button class="btn-quick add" onclick="addHand('0.25')">+.25</button>
+                    <button class="btn-quick subtract" onclick="addHand('-0.25')">-.25</button>
+                </div>
+            </div>
+
+            <div class="hand-list" id="handList"></div>
+
+            <button class="btn-end" onclick="endGame()">End Game</button>
+        </div>
+
+        <div id="gameEndView" class="hidden">
+            <div class="game-end">
+                <div style="color: #666; font-size: 12px; margin-bottom: 8px;">GAME RESULT</div>
+                <div class="game-end-amount" id="endAmount">+0.00</div>
+                <div style="color: #15803d; font-weight: bold;" id="endStatus">Won</div>
+            </div>
+            <button class="btn-reset" onclick="resetGame()">↻ Start New Game</button>
+        </div>
+    </div>
+
+    <script>
+        let hands = [];
+        let gameEnded = false;
+
+        function getTotal() {
+            return hands.reduce((sum, h) => sum + h.amount, 0);
+        }
+
+        function updateDisplay() {
+            const total = getTotal();
+            const sign = total > 0 ? '+' : '';
+            document.getElementById('totalDisplay').textContent = sign + total.toFixed(2);
+        }
+
+        function addHand(amount) {
+            if (gameEnded) return;
+            const val = amount || document.getElementById('amountInput').value;
+            if (!val || isNaN(val)) return;
+            hands.push({ id: Date.now(), amount: parseFloat(val) });
+            document.getElementById('amountInput').value = '';
+            renderHands();
+            updateDisplay();
+        }
+
+        function renderHands() {
+            const list = document.getElementById('handList');
+            list.innerHTML = '';
+            [...hands].reverse().forEach(hand => {
+                const color = hand.amount > 0 ? '#15803d' : hand.amount < 0 ? '#be123c' : '#000';
+                const sign = hand.amount > 0 ? '+' : '';
+                const item = document.createElement('div');
+                item.className = 'hand-item';
+                item.innerHTML = `
+                    <span style="color: ${color}; font-weight: bold;">${sign}${hand.amount.toFixed(2)}</span>
+                    <button onclick="removeHand(${hand.id})" style="background: none; border: none; cursor: pointer; color: #999;">×</button>
+                `;
+                list.appendChild(item);
+            });
+        }
+
+        function removeHand(id) {
+            hands = hands.filter(h => h.id !== id);
+            renderHands();
+            updateDisplay();
+        }
+
+        function endGame() {
+            gameEnded = true;
+            const total = getTotal();
+            const sign = total > 0 ? '+ ' : total < 0 ? '- ' : '';
+            document.getElementById('endAmount').textContent = sign + Math.abs(total).toFixed(2);
+            document.getElementById('endStatus').textContent = total > 0 ? 'Won' : total < 0 ? 'Lost' : 'Broke Even';
+            document.getElementById('gameActive').classList.add('hidden');
+            document.getElementById('gameEndView').classList.remove('hidden');
+        }
+
+        function resetGame() {
+            hands = [];
+            gameEnded = false;
+            document.getElementById('amountInput').value = '';
+            document.getElementById('gameActive').classList.remove('hidden');
+            document.getElementById('gameEndView').classList.add('hidden');
+            renderHands();
+            updateDisplay();
+        }
+
+        document.getElementById('amountInput').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') addHand();
+        });
+
+        updateDisplay();
+    </script>
+</body>
+</html>
